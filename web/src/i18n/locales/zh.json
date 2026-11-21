@@ -7884,6 +7884,7 @@
     "Refund note is too long": "退款备注过长",
     "Paid amount minus refunds and expenses": "实付金额减去退款与支出",
     "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "{{count}} 笔订单，实收 {{gross}}，退款 {{refunds}}",
-    "Revenue after refunds minus expenses": "收入扣除退款后减去支出"
+    "Revenue after refunds minus expenses": "收入扣除退款后减去支出",
+    "View logs of this user": "查看该用户的日志"
   }
 }

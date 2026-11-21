@@ -7884,6 +7884,7 @@
     "Refund note is too long": "返金のメモが長すぎます",
     "Paid amount minus refunds and expenses": "支払金額から返金と支出を差し引いた額",
     "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "{{count}} 件の注文、総額 {{gross}} から {{refunds}} を返金",
-    "Revenue after refunds minus expenses": "返金後の収入から支出を差し引いた額"
+    "Revenue after refunds minus expenses": "返金後の収入から支出を差し引いた額",
+    "View logs of this user": "このユーザーのログを表示"
   }
 }

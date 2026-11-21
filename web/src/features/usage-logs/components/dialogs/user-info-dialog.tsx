@@ -16,11 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Loader2 } from 'lucide-react'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { Loader2, ListFilter } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { formatQuota, formatCompactNumber } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -33,6 +35,8 @@ interface UserInfoDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
+
+const route = getRouteApi('/_authenticated/usage-logs/$section')
 
 function InfoItem({ label, value }: { label: string; value: string | number }) {
   return (
@@ -49,6 +53,9 @@ export function UserInfoDialog({
   onOpenChange,
 }: UserInfoDialogProps) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const searchParams = route.useSearch()
+  const routeParams = route.useParams()
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -88,6 +95,30 @@ export function UserInfoDialog({
       contentClassName='sm:max-w-lg'
       contentHeight='auto'
       bodyClassName='space-y-4'
+      footer={
+        userInfo?.username ? (
+          <Button
+            variant='outline'
+            onClick={() => {
+              // 沿用当前日期范围与类别，只把用户收敛到这一个账号。
+              void navigate({
+                to: '/usage-logs/$section',
+                params: { section: routeParams.section },
+                search: {
+                  page: 1,
+                  startTime: searchParams.startTime,
+                  endTime: searchParams.endTime,
+                  username: userInfo.username,
+                },
+              })
+              onOpenChange(false)
+            }}
+          >
+            <ListFilter className='size-4' aria-hidden='true' />
+            {t('View logs of this user')}
+          </Button>
+        ) : null
+      }
     >
       {isLoading && (
         <div className='flex items-center justify-center py-8'>
