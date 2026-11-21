@@ -255,6 +255,16 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/data/flow":                        accessTokenScopeRule("log:read"),
 	"GET /api/data/flow/self":                   accessTokenScopeRule("usage:read"),
 
+	// router/operating-router.go: admin-only operating ledger (AdminAuth).
+	"GET /api/operating/summary":         accessTokenScopeRule("billing:read"),
+	"GET /api/operating/flow":            accessTokenScopeRule("billing:read"),
+	"GET /api/operating/expenses":        accessTokenScopeRule("billing:read"),
+	"POST /api/operating/expenses":       accessTokenScopeRule("billing:write"),
+	"DELETE /api/operating/expenses/:id": accessTokenScopeRule("billing:write"),
+	"GET /api/operating/refunds":         accessTokenScopeRule("billing:read"),
+	"POST /api/operating/refunds":        accessTokenScopeRule("billing:write"),
+	"DELETE /api/operating/refunds/:id":  accessTokenScopeRule("billing:write"),
+
 	// router/api-router.go: /api/group, /api/prefill_group
 	"GET /api/group/":               accessTokenScopeRule("group:read"),
 	"GET /api/prefill_group/":       accessTokenScopeRule("group:read"),
