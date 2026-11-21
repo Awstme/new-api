@@ -7882,6 +7882,8 @@
     "Refund amount is too large": "退款金额过大",
     "Refund date is required": "请填写退款日期",
     "Refund note is too long": "退款备注过长",
-    "Paid amount minus refunds and expenses": "实付金额减去退款与支出"
+    "Paid amount minus refunds and expenses": "实付金额减去退款与支出",
+    "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "{{count}} 笔订单，实收 {{gross}}，退款 {{refunds}}",
+    "Revenue after refunds minus expenses": "收入扣除退款后减去支出"
   }
 }

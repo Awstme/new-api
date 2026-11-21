@@ -99,3 +99,63 @@ describe('OperatingSummaryCards', () => {
     expect(inflow.textContent).not.toContain('--')
   })
 })
+
+describe('OperatingSummaryCards refund handling', () => {
+  it('subtracts refunds from revenue so a refund is never counted as income', () => {
+    render(
+      <OperatingSummaryCards
+        summary={{
+          ...summary,
+          revenue: { ...summary.revenue, amount_cents: 10_000 },
+          refund: { entries: 1, amount_cents: 4_000 },
+          cost: { entries: 0, amount_cents: 0 },
+        }}
+        range={range}
+        loading={false}
+      />
+    )
+
+    const revenue = screen.getByRole('group', { name: 'Revenue' })
+    // 实收 100.00、退款 40.00 -> 主数字应为 60（副文案另交代实收）。
+    expect(revenue.textContent).toContain('60')
+  })
+
+  it('does not subtract the refund twice from cash inflow', () => {
+    render(
+      <OperatingSummaryCards
+        summary={{
+          ...summary,
+          revenue: { ...summary.revenue, amount_cents: 10_000 },
+          refund: { entries: 1, amount_cents: 4_000 },
+          cost: { entries: 1, amount_cents: 1_000 },
+        }}
+        range={range}
+        loading={false}
+      />
+    )
+
+    // 收入净额 60.00，支出 10.00 -> 现金流入 50.00（退款只减一次）。
+    const inflow = screen.getByRole('group', { name: 'Cash inflow' })
+    expect(inflow.textContent).toContain('50')
+    expect(inflow.textContent).not.toContain('56')
+  })
+
+  it('keeps revenue gross figure visible in the helper text', () => {
+    render(
+      <OperatingSummaryCards
+        summary={{
+          ...summary,
+          revenue: { ...summary.revenue, amount_cents: 10_000, orders: 2 },
+          refund: { entries: 1, amount_cents: 4_000 },
+        }}
+        range={range}
+        loading={false}
+      />
+    )
+
+    const revenue = screen.getByRole('group', { name: 'Revenue' })
+    // 副文案必须交代实收，否则读者无法核对净额怎么来的。
+    expect(revenue.textContent).toContain('100')
+    expect(revenue.textContent).toContain('40')
+  })
+})

@@ -7882,6 +7882,8 @@
     "Refund amount is too large": "Сумма возврата слишком велика",
     "Refund date is required": "Дата возврата обязательна",
     "Refund note is too long": "Примечание к возврату слишком длинное",
-    "Paid amount minus refunds and expenses": "Оплаченная сумма минус возвраты и расходы"
+    "Paid amount minus refunds and expenses": "Оплаченная сумма минус возвраты и расходы",
+    "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "Заказов: {{count}}, всего {{gross}} минус возвраты {{refunds}}",
+    "Revenue after refunds minus expenses": "Доход после возвратов минус расходы"
   }
 }

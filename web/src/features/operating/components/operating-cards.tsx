@@ -71,18 +71,25 @@ export function OperatingSummaryCards(props: OperatingCardsProps) {
   const { t } = useTranslation()
   const summary = props.summary
 
-  // 现金净流入 = 实收 − 现金退款 − 投入，与规格一致。
-  const netInflow = summary
-    ? summary.revenue.amount_cents -
-      summary.refund.amount_cents -
-      summary.cost.amount_cents
+  // 收入按净额展示：退款是收入的减项，先落在这里，避免和现金流入重复计算。
+  const netRevenue = summary
+    ? summary.revenue.amount_cents - summary.refund.amount_cents
     : 0
+  // 现金净流入 = 收入净额 − 投入。
+  const netInflow = netRevenue - (summary?.cost.amount_cents ?? 0)
 
   const revenueDesc = () => {
     if (!summary) return t('Successful top-ups')
     if (summary.revenue.mixed_currency) {
       return t('{{count}} orders, converted from multiple currencies', {
         count: summary.revenue.orders,
+      })
+    }
+    if (summary.refund.amount_cents > 0) {
+      return t('{{count}} orders, {{gross}} gross minus {{refunds}} refunds', {
+        count: summary.revenue.orders,
+        gross: formatLocalCurrencyAmount(summary.revenue.amount_cents / 100),
+        refunds: formatLocalCurrencyAmount(summary.refund.amount_cents / 100),
       })
     }
     return t('{{count}} orders, {{quota}} credited', {
@@ -96,7 +103,7 @@ export function OperatingSummaryCards(props: OperatingCardsProps) {
       key: 'net_inflow',
       title: t('Cash inflow'),
       value: summary ? formatLocalCurrencyAmount(netInflow / 100) : '--',
-      desc: t('Paid amount minus refunds and expenses'),
+      desc: t('Revenue after refunds minus expenses'),
       icon: netInflow < 0 ? ArrowDownToLine : ArrowUpFromLine,
       iconTone: netInflow < 0 ? 'warning' : 'success',
       negative: netInflow < 0,
@@ -104,10 +111,9 @@ export function OperatingSummaryCards(props: OperatingCardsProps) {
     {
       key: 'revenue',
       title: t('Revenue'),
-      value: summary
-        ? formatLocalCurrencyAmount(summary.revenue.amount_cents / 100)
-        : '--',
+      value: summary ? formatLocalCurrencyAmount(netRevenue / 100) : '--',
       desc: revenueDesc(),
+      negative: summary ? netRevenue < 0 : false,
       icon: Coins,
       iconTone: 'chart-1',
     },

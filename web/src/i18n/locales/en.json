@@ -7882,6 +7882,8 @@
     "Refund amount is too large": "Refund amount is too large",
     "Refund date is required": "Refund date is required",
     "Refund note is too long": "Refund note is too long",
-    "Paid amount minus refunds and expenses": "Paid amount minus refunds and expenses"
+    "Paid amount minus refunds and expenses": "Paid amount minus refunds and expenses",
+    "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "{{count}} orders, {{gross}} gross minus {{refunds}} refunds",
+    "Revenue after refunds minus expenses": "Revenue after refunds minus expenses"
   }
 }

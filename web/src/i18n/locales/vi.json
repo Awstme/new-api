@@ -7882,6 +7882,8 @@
     "Refund amount is too large": "Số tiền hoàn quá lớn",
     "Refund date is required": "Cần nhập ngày hoàn tiền",
     "Refund note is too long": "Ghi chú hoàn tiền quá dài",
-    "Paid amount minus refunds and expenses": "Số tiền đã trả trừ hoàn tiền và chi phí"
+    "Paid amount minus refunds and expenses": "Số tiền đã trả trừ hoàn tiền và chi phí",
+    "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "{{count}} đơn, tổng {{gross}} trừ hoàn tiền {{refunds}}",
+    "Revenue after refunds minus expenses": "Thu nhập sau hoàn tiền trừ chi phí"
   }
 }

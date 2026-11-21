@@ -7882,6 +7882,8 @@
     "Refund amount is too large": "Le montant du remboursement est trop élevé",
     "Refund date is required": "La date du remboursement est requise",
     "Refund note is too long": "La note de remboursement est trop longue",
-    "Paid amount minus refunds and expenses": "Montant payé moins remboursements et dépenses"
+    "Paid amount minus refunds and expenses": "Montant payé moins remboursements et dépenses",
+    "{{count}} orders, {{gross}} gross minus {{refunds}} refunds": "{{count}} commandes, {{gross}} bruts moins {{refunds}} remboursés",
+    "Revenue after refunds minus expenses": "Revenu après remboursements moins dépenses"
   }
 }
