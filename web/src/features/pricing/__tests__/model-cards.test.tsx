@@ -844,6 +844,41 @@ describe('model cards', () => {
 })
 
 describe('model discount prices', () => {
+  it('keeps the original expression price undiscounted on the card', () => {
+    // The original price comes from its own options object. Sharing the
+    // discounted one rendered the discounted value twice.
+    render(
+      <ModelCard
+        model={pricingModel({
+          model_ratio: 0.015,
+          completion_ratio: 4,
+          cache_ratio: 0.2,
+          enable_groups: ['default'],
+          group_ratio: { default: 1 },
+          billing_mode: 'tiered_expr',
+          billing_expr:
+            'tier("peak", p * 0.2857142857 + cr * 0.0057142857 + c * 1.1428571429)',
+          discount_ratio: 0.2,
+          discount_group: '五折组',
+        })}
+        onClick={vi.fn()}
+      />
+    )
+
+    const pricing = screen.getByRole('group', { name: 'Pricing' })
+    expect(
+      within(pricing).getByText('$0.057143').parentElement
+    ).toHaveTextContent(/\$0\.057143\s*\/\s*1M\$0\.285714/)
+    expect(
+      within(pricing).getByText('$0.228571').parentElement
+    ).toHaveTextContent(/\$0\.228571\s*\/\s*1M\$1\.1429/)
+    expect(
+      within(pricing)
+        .getAllByTitle('Original price')
+        .map((node) => node.textContent)
+    ).toEqual(['$0.285714', '$1.1429', '$0.005714'])
+  })
+
   it('shows original and discounted token prices with the group badge', () => {
     render(
       <ModelPriceCell

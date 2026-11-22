@@ -86,19 +86,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       showRechargePrice,
       priceRate,
       usdExchangeRate,
-      groupRatioMultiplier:
-        getDynamicDisplayGroupRatio(model, props.selectedGroup) * discountRatio,
+      // The original price: no promotional discount on top of the group ratio.
+      groupRatioMultiplier: baseGroupRatio,
     }),
     [
-      model,
-      props.selectedGroup,
-      discountRatio,
+      baseGroupRatio,
       billingTime,
       tokenUnit,
       showRechargePrice,
       priceRate,
       usdExchangeRate,
-      baseGroupRatio,
     ]
   )
   const discountedPriceOptions = useMemo(
