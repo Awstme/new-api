@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
@@ -326,17 +328,24 @@ func TestResolveChannelTestUserIDUsesRequestUser(t *testing.T) {
 	require.Equal(t, 2, userID)
 }
 
-func TestSelectChannelsForAutomaticTestPassiveRecoveryOnlyUsesAutoDisabled(t *testing.T) {
+func TestSelectChannelsForAutomaticTestPassiveRecoveryIncludesAutoDisabledKeys(t *testing.T) {
 	channels := []*model.Channel{
 		{Id: 1, Status: common.ChannelStatusEnabled},
 		{Id: 2, Status: common.ChannelStatusAutoDisabled},
-		{Id: 3, Status: common.ChannelStatusManuallyDisabled},
+		{Id: 3, Status: common.ChannelStatusManuallyDisabled, Key: "key-a\nkey-b", ChannelInfo: model.ChannelInfo{
+			IsMultiKey: true, MultiKeyStatusList: map[int]int{0: common.ChannelStatusAutoDisabled},
+		}},
+		{Id: 4, Status: common.ChannelStatusEnabled, Key: "key-a\nkey-b", ChannelInfo: model.ChannelInfo{
+			IsMultiKey: true, MultiKeyStatusList: map[int]int{0: common.ChannelStatusAutoDisabled},
+		}},
+		{Id: 5, Status: common.ChannelStatusEnabled, Key: "key-a\nkey-b", ChannelInfo: model.ChannelInfo{
+			IsMultiKey: true, MultiKeyStatusList: map[int]int{0: common.ChannelStatusManuallyDisabled},
+		}},
 	}
 
 	selected := selectChannelsForAutomaticTest(channels, operation_setting.ChannelTestModePassiveRecovery)
 
-	require.Len(t, selected, 1)
-	require.Equal(t, 2, selected[0].Id)
+	assert.Equal(t, []*model.Channel{channels[1], channels[3]}, selected)
 }
 
 func TestSelectChannelsForAutomaticTestScheduledSkipsManualDisabled(t *testing.T) {
@@ -369,6 +378,128 @@ func TestSelectChannelsForAutomaticTestAutoBanOnlyUsesEligibleChannels(t *testin
 	require.Len(t, selected, 2)
 	require.Equal(t, 1, selected[0].Id)
 	require.Equal(t, 3, selected[1].Id)
+}
+
+func TestHealthCheckRecoversAutoDisabledMultiKeys(t *testing.T) {
+	oldDB, oldLogDB := model.DB, model.LOG_DB
+	oldDBType, oldLogDBType := common.MainDatabaseType(), common.LogDatabaseType()
+	oldRedis, oldCache, oldLogConsume := common.RedisEnabled, common.MemoryCacheEnabled, common.LogConsumeEnabled
+	oldAutoEnable, oldAutoDisable, oldInterval := common.AutomaticEnableChannelEnabled, common.AutomaticDisableChannelEnabled, common.RequestInterval
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = oldDB, oldLogDB
+		common.SetDatabaseTypes(oldDBType, oldLogDBType)
+		common.RedisEnabled, common.MemoryCacheEnabled, common.LogConsumeEnabled = oldRedis, oldCache, oldLogConsume
+		common.AutomaticEnableChannelEnabled, common.AutomaticDisableChannelEnabled, common.RequestInterval = oldAutoEnable, oldAutoDisable, oldInterval
+	})
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SystemTask{}))
+	require.NoError(t, i18n.Init())
+	common.MemoryCacheEnabled, common.LogConsumeEnabled = false, false
+	common.RequestInterval = 0
+	service.InitHttpClient()
+	user := &model.User{Username: "health-check-user", Group: "default"}
+	user.SetSetting(dto.UserSetting{AcceptUnsetRatioModel: true})
+	require.NoError(t, db.Create(user).Error)
+
+	const autoDisabled = common.ChannelStatusAutoDisabled
+	const manualDisabled = common.ChannelStatusManuallyDisabled
+	const enabled = common.ChannelStatusEnabled
+	for _, tc := range []struct {
+		name             string
+		status           int
+		keyStatuses      map[int]int
+		allowDisable     bool
+		autoEnable       bool
+		autoDisable      bool
+		disableThreshold int64
+		wantAuth         []string
+		wantKeyStatuses  map[int]int
+		wantSummary      channelTestSummary
+	}{
+		{
+			name: "all keys disabled", status: autoDisabled,
+			keyStatuses: map[int]int{0: autoDisabled, 1: autoDisabled, 2: autoDisabled},
+			autoEnable:  true, disableThreshold: 60_000,
+			wantAuth:    []string{"Bearer key-a", "Bearer key-b", "Bearer key-c"},
+			wantSummary: channelTestSummary{Tested: 3, Succeeded: 3, Enabled: 3},
+		},
+		{
+			name: "partial disable with a regular probe", status: enabled,
+			keyStatuses:  map[int]int{1: autoDisabled, 2: manualDisabled},
+			allowDisable: true, autoEnable: true, autoDisable: true, disableThreshold: 60_000,
+			wantAuth:        []string{"Bearer key-a", "Bearer key-b"},
+			wantKeyStatuses: map[int]int{2: manualDisabled},
+			wantSummary:     channelTestSummary{Tested: 2, Succeeded: 2, Enabled: 1},
+		},
+		{
+			name: "slow passive recovery with auto-disable off", status: enabled,
+			keyStatuses: map[int]int{1: autoDisabled, 2: manualDisabled},
+			// Every response exceeds this threshold without relying on a timer.
+			autoEnable: true, disableThreshold: -1,
+			wantAuth:        []string{"Bearer key-b"},
+			wantKeyStatuses: map[int]int{2: manualDisabled},
+			wantSummary:     channelTestSummary{Tested: 1, Succeeded: 1, Enabled: 1},
+		},
+		{
+			name: "recovery disabled", status: enabled,
+			keyStatuses:  map[int]int{1: autoDisabled, 2: manualDisabled},
+			allowDisable: true, autoDisable: true, disableThreshold: 60_000,
+			wantAuth:        []string{"Bearer key-a"},
+			wantKeyStatuses: map[int]int{1: autoDisabled, 2: manualDisabled},
+			wantSummary:     channelTestSummary{Tested: 1, Succeeded: 1},
+		},
+		{
+			name: "slow recovery probe", status: enabled,
+			keyStatuses: map[int]int{1: autoDisabled, 2: manualDisabled},
+			autoEnable:  true, autoDisable: true, disableThreshold: -1,
+			wantAuth:        []string{"Bearer key-b"},
+			wantKeyStatuses: map[int]int{1: autoDisabled, 2: manualDisabled},
+			wantSummary:     channelTestSummary{Tested: 1, Failed: 1},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			common.AutomaticEnableChannelEnabled, common.AutomaticDisableChannelEnabled = tc.autoEnable, tc.autoDisable
+			var authMu sync.Mutex
+			var auth []string
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/v1/chat/completions", r.URL.Path)
+				authMu.Lock()
+				auth = append(auth, r.Header.Get("Authorization"))
+				authMu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"test","object":"chat.completion","model":"gpt-4o-mini","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
+			}))
+			defer upstream.Close()
+			channel := &model.Channel{
+				Name: tc.name, Type: constant.ChannelTypeOpenAI, BaseURL: &upstream.URL,
+				Models: "gpt-4o-mini", Group: "default", Status: tc.status, Key: "key-a\nkey-b\nkey-c",
+				ChannelInfo: model.ChannelInfo{
+					IsMultiKey: true, MultiKeySize: 3, MultiKeyMode: constant.MultiKeyModePolling,
+					MultiKeyStatusList: tc.keyStatuses, MultiKeyPollingIndex: 2,
+				},
+			}
+			require.NoError(t, channel.Insert())
+
+			summary := testChannelForHealthCheck(context.Background(), channel, user.Id, tc.allowDisable, tc.disableThreshold)
+
+			authMu.Lock()
+			assert.Equal(t, tc.wantAuth, auth)
+			authMu.Unlock()
+			assert.Equal(t, tc.wantSummary, summary)
+			stored, err := model.GetChannelById(channel.Id, true)
+			require.NoError(t, err)
+			assert.Equal(t, enabled, stored.Status)
+			assert.Equal(t, len(tc.wantKeyStatuses), len(stored.ChannelInfo.MultiKeyStatusList))
+			for index, status := range tc.wantKeyStatuses {
+				assert.Equal(t, status, stored.ChannelInfo.MultiKeyStatusList[index])
+			}
+			wantPollingIndex := 2
+			if tc.allowDisable {
+				wantPollingIndex = 1
+			}
+			assert.Equal(t, wantPollingIndex, stored.ChannelInfo.MultiKeyPollingIndex)
+		})
+	}
 }
 
 func TestRunChannelTestWorkersHonorsConfiguredConcurrency(t *testing.T) {

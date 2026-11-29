@@ -43,6 +43,11 @@ type testResult struct {
 	newAPIError *types.NewAPIError
 }
 
+type pinnedChannelKey struct {
+	key   string
+	index int
+}
+
 func normalizeChannelTestEndpoint(channel *model.Channel, endpointType string) string {
 	normalized := strings.TrimSpace(endpointType)
 	if normalized != "" {
@@ -99,7 +104,7 @@ func resolveChannelTestUserID(c *gin.Context) (int, error) {
 	return rootUser.Id, nil
 }
 
-func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool) testResult {
+func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool, pinned *pinnedChannelKey) testResult {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -211,7 +216,12 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	group, _ := model.GetUserGroup(testUserID, false)
 	c.Set("group", group)
 
-	newAPIError := middleware.SetupContextForSelectedChannel(c, channel, testModel)
+	var newAPIError *types.NewAPIError
+	if pinned == nil {
+		newAPIError = middleware.SetupContextForSelectedChannel(c, channel, testModel)
+	} else {
+		newAPIError = middleware.SetupContextForSelectedChannelWithKey(c, channel, testModel, pinned.key, pinned.index)
+	}
 	if newAPIError != nil {
 		return testResult{
 			context:     c,
@@ -918,7 +928,7 @@ func TestChannel(c *gin.Context) {
 	if c.Request != nil {
 		requestCtx = c.Request.Context()
 	}
-	result := testChannel(requestCtx, channel, testUserID, testModel, endpointType, isStream)
+	result := testChannel(requestCtx, channel, testUserID, testModel, endpointType, isStream, nil)
 	if result.localErr != nil {
 		resp := gin.H{
 			"success": false,
@@ -964,25 +974,21 @@ type channelTestSummary struct {
 func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, testUserID int, allowDisable bool, disableThreshold int64) channelTestSummary {
 	summary := channelTestSummary{}
 	isChannelEnabled := channel.Status == common.ChannelStatusEnabled
-	tik := time.Now()
-	result := testChannel(ctx, channel, testUserID, "", "", shouldUseStreamForAutomaticChannelTest(channel))
-	milliseconds := time.Since(tik).Milliseconds()
-	if ctx.Err() != nil {
-		return summary
-	}
+	probe := func(pinned *pinnedChannelKey) {
+		if ctx.Err() != nil {
+			return
+		}
+		tik := time.Now()
+		result := testChannel(ctx, channel, testUserID, "", "", shouldUseStreamForAutomaticChannelTest(channel), pinned)
+		milliseconds := time.Since(tik).Milliseconds()
+		if ctx.Err() != nil {
+			return
+		}
 
-	summary.Tested++
-
-	shouldBanChannel := false
-	newAPIError := result.newAPIError
-	if newAPIError != nil {
-		shouldBanChannel = service.ShouldDisableChannel(result.newAPIError)
-	}
-
-	if common.AutomaticDisableChannelEnabled && !shouldBanChannel {
-		if milliseconds > disableThreshold {
-			// The reason is stored with the channel and sent in the disable
-			// notice; no request states a language here.
+		summary.Tested++
+		newAPIError := result.newAPIError
+		shouldBanChannel := service.ShouldDisableChannel(newAPIError)
+		if common.AutomaticDisableChannelEnabled && !shouldBanChannel && milliseconds > disableThreshold {
 			err := errors.New(i18n.Translate("", i18n.MsgChannelResponseTimeExceeded, map[string]any{
 				"Seconds":   fmt.Sprintf("%.2f", float64(milliseconds)/1000.0),
 				"Threshold": fmt.Sprintf("%.2f", float64(disableThreshold)/1000.0),
@@ -990,25 +996,68 @@ func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, test
 			newAPIError = types.NewOpenAIError(err, types.ErrorCodeChannelResponseTimeExceeded, http.StatusRequestTimeout)
 			shouldBanChannel = true
 		}
+		if newAPIError != nil || (pinned != nil && result.localErr != nil) {
+			summary.Failed++
+		} else {
+			summary.Succeeded++
+		}
+
+		if pinned != nil {
+			if result.localErr == nil {
+				if service.ShouldEnableChannel(newAPIError, common.ChannelStatusAutoDisabled) {
+					service.EnableChannel(channel.Id, pinned.key, channel.Name)
+					summary.Enabled++
+				}
+				channel.UpdateResponseTime(milliseconds)
+			}
+			return
+		}
+
+		if allowDisable && isChannelEnabled && shouldBanChannel && channel.GetAutoBan() {
+			processChannelError(result.context, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, nil)
+			summary.Disabled++
+		}
+
+		if result.localErr == nil && !isChannelEnabled && service.ShouldEnableChannel(newAPIError, channel.Status) {
+			service.EnableChannel(channel.Id, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.Name)
+			summary.Enabled++
+		}
+		channel.UpdateResponseTime(milliseconds)
 	}
 
-	if newAPIError == nil {
-		summary.Succeeded++
-	} else {
-		summary.Failed++
+	if !channel.ChannelInfo.IsMultiKey {
+		probe(nil)
+		return summary
 	}
-
-	if allowDisable && isChannelEnabled && shouldBanChannel && channel.GetAutoBan() {
-		processChannelError(result.context, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, nil)
-		summary.Disabled++
+	if channel.Status == common.ChannelStatusManuallyDisabled {
+		return summary
 	}
-
-	if result.localErr == nil && !isChannelEnabled && service.ShouldEnableChannel(newAPIError, channel.Status) {
-		service.EnableChannel(channel.Id, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.Name)
-		summary.Enabled++
+	autoDisabledIndices := channel.AutoDisabledMultiKeyIndices()
+	if (allowDisable && isChannelEnabled) || (!isChannelEnabled && len(autoDisabledIndices) == 0) {
+		probe(nil)
 	}
-
-	channel.UpdateResponseTime(milliseconds)
+	if !common.AutomaticEnableChannelEnabled || len(autoDisabledIndices) == 0 {
+		return summary
+	}
+	keys := channel.GetKeys()
+	for _, index := range autoDisabledIndices {
+		if ctx.Err() != nil {
+			break
+		}
+		key := keys[index]
+		// An empty key identifies a channel-wide status update.
+		if key == "" {
+			continue
+		}
+		if summary.Tested > 0 && common.RequestInterval > 0 {
+			select {
+			case <-ctx.Done():
+				return summary
+			case <-time.After(common.RequestInterval):
+			}
+		}
+		probe(&pinnedChannelKey{key: key, index: index})
+	}
 	return summary
 }
 
@@ -1169,7 +1218,7 @@ func selectChannelsForAutomaticTest(channels []*model.Channel, mode string) []*m
 		if mode == operation_setting.ChannelTestModeAutoBanOnly && !channel.GetAutoBan() {
 			continue
 		}
-		if mode == operation_setting.ChannelTestModePassiveRecovery && channel.Status != common.ChannelStatusAutoDisabled {
+		if mode == operation_setting.ChannelTestModePassiveRecovery && channel.Status != common.ChannelStatusAutoDisabled && len(channel.AutoDisabledMultiKeyIndices()) == 0 {
 			continue
 		}
 		selected = append(selected, channel)

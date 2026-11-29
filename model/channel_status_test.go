@@ -164,6 +164,133 @@ func TestUpdateChannelStatusPersistsMultiKeyState(t *testing.T) {
 	assert.Equal(t, 1, stored.ChannelInfo.MultiKeyPollingIndex)
 }
 
+func TestUpdateChannelStatusRestoresMultiKey(t *testing.T) {
+	useScheduledChannelDatabase(t)
+	const (
+		enabled  = common.ChannelStatusEnabled
+		auto     = common.ChannelStatusAutoDisabled
+		manual   = common.ChannelStatusManuallyDisabled
+		keyIndex = 0
+	)
+	for _, cacheEnabled := range []bool{false, true} {
+		for _, tc := range []struct {
+			name          string
+			channelStatus int
+			keyStatuses   map[int]int
+			wantStatus    int
+			wantChanged   bool
+		}{
+			{name: "restore one key in an enabled channel", channelStatus: enabled, keyStatuses: map[int]int{0: auto, 1: manual}, wantStatus: enabled, wantChanged: true},
+			{name: "restore the first key in an exhausted channel", channelStatus: auto, keyStatuses: map[int]int{0: auto, 1: auto}, wantStatus: enabled, wantChanged: true},
+			{name: "keep a manually disabled channel", channelStatus: manual, keyStatuses: map[int]int{0: auto, 1: auto}, wantStatus: manual},
+			{name: "keep a manually disabled key", channelStatus: enabled, keyStatuses: map[int]int{0: manual, 1: auto}, wantStatus: enabled},
+		} {
+			t.Run(fmt.Sprintf("cache=%t/%s", cacheEnabled, tc.name), func(t *testing.T) {
+				common.MemoryCacheEnabled = cacheEnabled
+				channel := Channel{
+					Name:   t.Name(),
+					Models: "test-model",
+					Group:  "default",
+					Key:    "key-a\nkey-b\nkey-c",
+					Status: tc.channelStatus,
+					ChannelInfo: ChannelInfo{
+						IsMultiKey:             true,
+						MultiKeySize:           3,
+						MultiKeyPollingIndex:   1,
+						MultiKeyStatusList:     tc.keyStatuses,
+						MultiKeyDisabledReason: map[int]string{0: "key disabled", 1: "other key disabled"},
+						MultiKeyDisabledTime:   map[int]int64{0: 123, 1: 456},
+					},
+				}
+				if tc.channelStatus == auto {
+					channel.Key = "key-a\nkey-b"
+					channel.ChannelInfo.MultiKeySize = 2
+				}
+				reason := ""
+				switch tc.channelStatus {
+				case auto:
+					reason = ChannelStatusReasonAllKeysDisabled
+				case manual:
+					reason = "manual operation"
+				}
+				channel.SetOtherInfo(map[string]any{"status_reason": reason, "status_time": int64(1234)})
+				require.NoError(t, channel.Insert())
+				InitChannelCache()
+
+				assert.Equal(t, tc.wantChanged, UpdateChannelStatus(channel.Id, "key-a", enabled, ""))
+				assert.False(t, UpdateChannelStatus(channel.Id, "key-a", enabled, ""))
+
+				stored, err := GetChannelById(channel.Id, true)
+				require.NoError(t, err)
+				cached, err := CacheGetChannel(channel.Id)
+				require.NoError(t, err)
+				for _, current := range []*Channel{stored, cached} {
+					assert.Equal(t, tc.wantStatus, current.Status)
+					assert.Equal(t, tc.keyStatuses[1], current.ChannelInfo.MultiKeyStatusList[1])
+					assert.Equal(t, "other key disabled", current.ChannelInfo.MultiKeyDisabledReason[1])
+					assert.EqualValues(t, 456, current.ChannelInfo.MultiKeyDisabledTime[1])
+					assert.Equal(t, 1, current.ChannelInfo.MultiKeyPollingIndex)
+					if tc.wantChanged {
+						assert.NotContains(t, current.ChannelInfo.MultiKeyStatusList, keyIndex)
+						assert.NotContains(t, current.ChannelInfo.MultiKeyDisabledReason, keyIndex)
+						assert.NotContains(t, current.ChannelInfo.MultiKeyDisabledTime, keyIndex)
+					} else {
+						assert.Equal(t, tc.keyStatuses[keyIndex], current.ChannelInfo.MultiKeyStatusList[keyIndex])
+						assert.Equal(t, "key disabled", current.ChannelInfo.MultiKeyDisabledReason[keyIndex])
+						assert.EqualValues(t, 123, current.ChannelInfo.MultiKeyDisabledTime[keyIndex])
+					}
+					info := current.GetOtherInfo()
+					if tc.channelStatus == auto {
+						assert.Equal(t, "", info["status_reason"])
+						assert.Greater(t, info["status_time"], float64(1234))
+					} else {
+						assert.Equal(t, reason, info["status_reason"])
+						assert.Equal(t, float64(1234), info["status_time"])
+					}
+				}
+				var ability Ability
+				require.NoError(t, DB.Where("channel_id = ?", channel.Id).Take(&ability).Error)
+				assert.Equal(t, tc.wantStatus == enabled, ability.Enabled)
+			})
+		}
+	}
+}
+
+func TestUpdateChannelStatusKeepsConcurrentManualChannelDisable(t *testing.T) {
+	useScheduledChannelDatabase(t)
+	channel := Channel{
+		Name:   "concurrent-channel-disable",
+		Models: "test-model",
+		Group:  "default",
+		Key:    "key-a\nkey-b",
+		Status: common.ChannelStatusEnabled,
+		ChannelInfo: ChannelInfo{
+			IsMultiKey:         true,
+			MultiKeySize:       2,
+			MultiKeyStatusList: map[int]int{0: common.ChannelStatusAutoDisabled},
+		},
+	}
+	require.NoError(t, channel.Insert())
+	InitChannelCache()
+	writeAfterNextChannelRead(t, channel.Id, func(stored *Channel) map[string]any {
+		info := stored.GetOtherInfo()
+		info["status_reason"] = "manual operation"
+		stored.SetOtherInfo(info)
+		return map[string]any{"status": common.ChannelStatusManuallyDisabled, "other_info": stored.OtherInfo}
+	})
+
+	assert.False(t, UpdateChannelStatus(channel.Id, "key-a", common.ChannelStatusEnabled, ""))
+
+	stored, err := GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusManuallyDisabled, stored.Status)
+	assert.Equal(t, "manual operation", stored.GetOtherInfo()["status_reason"])
+	assert.Equal(t, common.ChannelStatusAutoDisabled, stored.ChannelInfo.MultiKeyStatusList[0])
+	cached, err := CacheGetChannel(channel.Id)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusAutoDisabled, cached.ChannelInfo.MultiKeyStatusList[0])
+}
+
 // writeAfterNextChannelRead stands for another node: right after the next
 // read of the channel, before the writer under test writes, it stores the
 // columns write returns for the channel it reads.
