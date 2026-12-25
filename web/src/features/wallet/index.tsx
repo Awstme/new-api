@@ -89,11 +89,12 @@ export function Wallet(props: WalletProps) {
   // Epay 使用人民币实付金额；Stripe/Waffo 仍按额度数量下单，需要把实付金额折算成额度。
   const priceRatio = (status?.price as number) || 1
   const toGatewayAmount = useCallback(
-    (amount: number, paymentType: string) => {
+    (amount: number, paymentType: string | undefined) => {
       if (
-        isStripePayment(paymentType) ||
-        isWaffoPayment(paymentType) ||
-        isWaffoPancakePayment(paymentType)
+        paymentType &&
+        (isStripePayment(paymentType) ||
+          isWaffoPayment(paymentType) ||
+          isWaffoPancakePayment(paymentType))
       ) {
         return Math.max(
           1,
