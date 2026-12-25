@@ -1349,6 +1349,8 @@ type UpdateUserSettingRequest struct {
 	GotifyUrl                        string  `json:"gotify_url,omitempty"`
 	GotifyToken                      string  `json:"gotify_token,omitempty"`
 	GotifyPriority                   int     `json:"gotify_priority,omitempty"`
+	FeishuWebhookUrl                 string  `json:"feishu_webhook_url,omitempty"`
+	FeishuWebhookSecret              string  `json:"feishu_webhook_secret,omitempty"`
 	UpstreamModelUpdateNotifyEnabled *bool   `json:"upstream_model_update_notify_enabled,omitempty"`
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
@@ -1363,7 +1365,7 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	// 验证预警类型
-	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify {
+	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify && !service.IsCustomNotifyType(req.QuotaWarningType) {
 		common.ApiErrorT(c, "Invalid warning type")
 		return
 	}
@@ -1436,6 +1438,15 @@ func UpdateUserSetting(c *gin.Context) {
 		}
 	}
 
+	customNotifyInput := dto.UserSetting{
+		FeishuWebhookUrl:    req.FeishuWebhookUrl,
+		FeishuWebhookSecret: req.FeishuWebhookSecret,
+	}
+	if errMsg := service.ValidateCustomNotifySetting(req.QuotaWarningType, customNotifyInput); errMsg != "" {
+		common.ApiErrorT(c, errMsg)
+		return
+	}
+
 	userId := c.GetInt("id")
 	user, err := model.GetUserById(userId, true)
 	if err != nil {
@@ -1466,6 +1477,7 @@ func UpdateUserSetting(c *gin.Context) {
 	settings.NotificationEmail = ""
 	settings.BarkUrl = ""
 	settings.GotifyUrl, settings.GotifyToken, settings.GotifyPriority = "", "", 0
+	service.ClearCustomNotifySettings(&settings)
 	switch req.QuotaWarningType {
 	case dto.NotifyTypeWebhook:
 		settings.WebhookUrl = req.WebhookUrl
@@ -1483,6 +1495,8 @@ func UpdateUserSetting(c *gin.Context) {
 		} else {
 			settings.GotifyPriority = req.GotifyPriority
 		}
+	default:
+		service.ApplyCustomNotifySetting(&settings, customNotifyInput)
 	}
 
 	// 更新用户设置

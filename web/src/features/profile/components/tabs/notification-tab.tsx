@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Bell, Loader2, Mail, Server, Webhook } from 'lucide-react'
+import { Bell, Bot, Loader2, Mail, Server, Webhook } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -45,12 +45,14 @@ import { updateUserSettings } from '../../api'
 import { NOTIFICATION_METHODS } from '../../constants'
 import { normalizeUserSettings } from '../../lib/user-settings'
 import type { UserProfile, NotifyType } from '../../types'
+import { FeishuNotifyFields } from './feishu-notify-fields'
 
 const NOTIFICATION_ICONS: Record<NotifyType, typeof Mail> = {
   email: Mail,
   webhook: Webhook,
   bark: Bell,
   gotify: Server,
+  feishu: Bot,
 }
 
 // ============================================================================
@@ -155,7 +157,7 @@ export function NotificationTab({
               variant='outline'
               size='lg'
               spacing={2}
-              className='grid w-full grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3'
+              className='grid w-full grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3'
             >
               {NOTIFICATION_METHODS.map((method) => {
                 const Icon = NOTIFICATION_ICONS[method.value]
@@ -315,6 +317,20 @@ export function NotificationTab({
                 </p>
               </div>
             </>
+          )}
+
+          {/* Feishu Bot Settings */}
+          {notifyType === 'feishu' && (
+            <FeishuNotifyFields
+              webhookUrl={settings.feishu_webhook_url}
+              webhookSecret={settings.feishu_webhook_secret}
+              onWebhookUrlChange={(value) =>
+                updateField('feishu_webhook_url', value)
+              }
+              onWebhookSecretChange={(value) =>
+                updateField('feishu_webhook_secret', value)
+              }
+            />
           )}
 
           {/* Notifications to receive */}

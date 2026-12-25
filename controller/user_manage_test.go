@@ -703,6 +703,33 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			body: `{"notify_type":"email","quota_warning_threshold":-1}`,
 			want: stored,
 		},
+		{
+			name:        "feishu bot saves trimmed url and secret and clears previous channel",
+			role:        common.RoleCommonUser,
+			body:        `{"notify_type":"feishu","quota_warning_threshold":1000,"feishu_webhook_url":"  https://open.feishu.cn/open-apis/bot/v2/hook/abc  ","feishu_webhook_secret":"  sec-123  "}`,
+			wantSuccess: true,
+			want: kept(dto.UserSetting{
+				NotifyType:                       dto.NotifyTypeFeishu,
+				FeishuWebhookUrl:                 "https://open.feishu.cn/open-apis/bot/v2/hook/abc",
+				FeishuWebhookSecret:              "sec-123",
+				QuotaWarningThreshold:            1000,
+				QuotaWarningEnabled:              &off,
+				ChannelNotifyEnabled:             &on,
+				UpstreamModelUpdateNotifyEnabled: true,
+			}),
+		},
+		{
+			name: "feishu bot rejects empty webhook url",
+			role: common.RoleCommonUser,
+			body: `{"notify_type":"feishu","quota_warning_threshold":0,"feishu_webhook_url":""}`,
+			want: stored,
+		},
+		{
+			name: "feishu bot rejects non-http scheme",
+			role: common.RoleCommonUser,
+			body: `{"notify_type":"feishu","quota_warning_threshold":0,"feishu_webhook_url":"ftp://open.feishu.cn/hook"}`,
+			want: stored,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := setupManageUserTestDB(t)

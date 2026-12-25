@@ -122,7 +122,7 @@ func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data 
 		}
 		return sendGotifyNotify(gotifyUrl, gotifyToken, userSetting.GotifyPriority, data)
 	}
-	return nil
+	return SendCustomNotify(userId, userSetting, data)
 }
 
 func sendEmailNotify(userEmail string, data dto.Notify) error {

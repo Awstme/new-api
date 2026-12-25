@@ -7975,6 +7975,18 @@
     "Set to 0 to inherit the General minimum top-up": "Définir sur 0 pour hériter du minimum général",
     "Sync Return URL:": "URL de retour synchrone :",
     "Use the Alipay public key (not the application public key) to verify callbacks.": "Utilisez la clé publique Alipay (et non celle de l'application) pour vérifier les rappels.",
-    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "Utilise le mode clé publique RSA2 (SHA256withRSA) pour les recharges et abonnements."
+    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "Utilise le mode clé publique RSA2 (SHA256withRSA) pour les recharges et abonnements.",
+    "1. Add a custom bot in your Feishu or Lark group chat": "1. Ajoutez un bot personnalisé dans votre groupe Feishu ou Lark",
+    "2. Copy the webhook URL and optionally enable signature verification": "2. Copiez l'URL Webhook et activez la vérification de signature si souhaité",
+    "3. Paste the webhook URL and signing secret (if enabled) above": "3. Collez l'URL Webhook et la clé de signature (si activée) ci-dessus",
+    "Feishu Bot": "Bot Feishu",
+    "Feishu Bot Documentation": "Documentation du bot Feishu",
+    "Feishu Signing Secret": "Clé de signature Feishu",
+    "Feishu Webhook URL": "URL Webhook Feishu",
+    "Feishu webhook URL cannot be empty": "L'URL Webhook Feishu ne peut pas être vide",
+    "Invalid Feishu webhook URL": "URL Webhook Feishu invalide",
+    "Leave empty if signature verification is disabled on the Feishu bot": "Laissez vide si la vérification de signature est désactivée sur le bot Feishu",
+    "Optional signing secret for signature verification": "Clé secrète facultative pour la vérification de signature",
+    "Supports Feishu and Lark custom bot webhook URLs": "Prend en charge les URL Webhook des bots personnalisés Feishu et Lark"
   }
 }

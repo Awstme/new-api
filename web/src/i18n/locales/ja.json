@@ -7975,6 +7975,18 @@
     "Set to 0 to inherit the General minimum top-up": "0 を指定すると一般設定の最小チャージ額を継承します",
     "Sync Return URL:": "同期リターン URL：",
     "Use the Alipay public key (not the application public key) to verify callbacks.": "コールバック検証にはアプリ公開鍵ではなく Alipay 公開鍵を設定してください。",
-    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "RSA2（SHA256withRSA）公開鍵方式を採用し、残高チャージとサブスクリプション購入の両方に対応します。"
+    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "RSA2（SHA256withRSA）公開鍵方式を採用し、残高チャージとサブスクリプション購入の両方に対応します。",
+    "1. Add a custom bot in your Feishu or Lark group chat": "1. Feishu または Lark のグループチャットにカスタムボットを追加します",
+    "2. Copy the webhook URL and optionally enable signature verification": "2. Webhook URL をコピーし、必要に応じて署名検証を有効にします",
+    "3. Paste the webhook URL and signing secret (if enabled) above": "3. 上記に Webhook URL と署名シークレット（有効な場合）を貼り付けます",
+    "Feishu Bot": "Feishu ボット",
+    "Feishu Bot Documentation": "Feishu ボットドキュメント",
+    "Feishu Signing Secret": "Feishu 署名シークレット",
+    "Feishu Webhook URL": "Feishu Webhook URL",
+    "Feishu webhook URL cannot be empty": "Feishu Webhook URL を入力してください",
+    "Invalid Feishu webhook URL": "Feishu Webhook URL が無効です",
+    "Leave empty if signature verification is disabled on the Feishu bot": "Feishu ボットで署名検証が無効な場合は空欄のままにしてください",
+    "Optional signing secret for signature verification": "署名検証用のシークレット（任意）",
+    "Supports Feishu and Lark custom bot webhook URLs": "Feishu および Lark カスタムボットの Webhook URL に対応しています"
   }
 }

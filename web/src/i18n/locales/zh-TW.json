@@ -7975,6 +7975,18 @@
     "Set to 0 to inherit the General minimum top-up": "設為 0 表示沿用「一般」設定中的最低儲值金額",
     "Sync Return URL:": "同步返回網址（return_url）：",
     "Use the Alipay public key (not the application public key) to verify callbacks.": "請填入「支付寶公鑰」（而非應用公鑰），用於驗證回呼簽章。",
-    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "採用 RSA2（SHA256withRSA）公鑰模式驗簽，同時支援餘額儲值與訂閱方案購買。"
+    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "採用 RSA2（SHA256withRSA）公鑰模式驗簽，同時支援餘額儲值與訂閱方案購買。",
+    "1. Add a custom bot in your Feishu or Lark group chat": "1. 在飛書或 Lark 群組聊天中新增自訂機器人",
+    "2. Copy the webhook URL and optionally enable signature verification": "2. 複製 Webhook 位址，並依需求啟用簽名驗證",
+    "3. Paste the webhook URL and signing secret (if enabled) above": "3. 將 Webhook 位址與簽名金鑰（如已啟用）貼到上方",
+    "Feishu Bot": "飛書機器人",
+    "Feishu Bot Documentation": "飛書機器人文件",
+    "Feishu Signing Secret": "飛書簽名金鑰",
+    "Feishu Webhook URL": "飛書 Webhook 位址",
+    "Feishu webhook URL cannot be empty": "飛書 Webhook 位址不能為空",
+    "Invalid Feishu webhook URL": "無效的飛書 Webhook 位址",
+    "Leave empty if signature verification is disabled on the Feishu bot": "若飛書機器人未啟用簽名驗證可留空",
+    "Optional signing secret for signature verification": "選填，啟用簽名驗證時填寫的金鑰",
+    "Supports Feishu and Lark custom bot webhook URLs": "支援飛書與 Lark 自訂機器人 Webhook 位址"
   }
 }

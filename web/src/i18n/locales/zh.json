@@ -7975,6 +7975,18 @@
     "Set to 0 to inherit the General minimum top-up": "填 0 表示沿用「常规」中的最低充值金额",
     "Sync Return URL:": "同步跳转地址（return_url）：",
     "Use the Alipay public key (not the application public key) to verify callbacks.": "请填写「支付宝公钥」（而非应用公钥），用于回调验签。",
-    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "采用 RSA2（SHA256withRSA）公钥模式验签，同时支持余额充值与订阅计划购买。"
+    "Uses RSA2 (SHA256withRSA) public-key mode and supports both wallet top-up and subscription plans.": "采用 RSA2（SHA256withRSA）公钥模式验签，同时支持余额充值与订阅计划购买。",
+    "1. Add a custom bot in your Feishu or Lark group chat": "1. 在飞书或 Lark 群聊中添加自定义机器人",
+    "2. Copy the webhook URL and optionally enable signature verification": "2. 复制 Webhook 地址，并按需开启签名校验",
+    "3. Paste the webhook URL and signing secret (if enabled) above": "3. 将 Webhook 地址及签名密钥（如已开启）粘贴到上方",
+    "Feishu Bot": "飞书机器人",
+    "Feishu Bot Documentation": "飞书机器人文档",
+    "Feishu Signing Secret": "飞书签名密钥",
+    "Feishu Webhook URL": "飞书 Webhook 地址",
+    "Feishu webhook URL cannot be empty": "飞书 Webhook 地址不能为空",
+    "Invalid Feishu webhook URL": "无效的飞书 Webhook 地址",
+    "Leave empty if signature verification is disabled on the Feishu bot": "如飞书机器人未开启签名校验可留空",
+    "Optional signing secret for signature verification": "可选，启用签名校验时填写的密钥",
+    "Supports Feishu and Lark custom bot webhook URLs": "支持飞书和 Lark 自定义机器人 Webhook 地址"
   }
 }

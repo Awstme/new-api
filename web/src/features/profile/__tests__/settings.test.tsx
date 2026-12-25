@@ -51,6 +51,8 @@ const settings = {
   gotify_url: '',
   gotify_token: '',
   gotify_priority: 5,
+  feishu_webhook_url: '',
+  feishu_webhook_secret: '',
   accept_unset_model_ratio_model: true,
   record_ip_log: true,
   upstream_model_update_notify_enabled: true,
@@ -101,6 +103,8 @@ describe('user settings saves across profile and security', () => {
       gotify_url: '',
       gotify_token: '',
       gotify_priority: 5,
+      feishu_webhook_url: '',
+      feishu_webhook_secret: '',
       accept_unset_model_ratio_model: false,
       record_ip_log: true,
       upstream_model_update_notify_enabled: false,
@@ -341,5 +345,23 @@ describe('notifications a user receives', () => {
     )
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ channel_notify_enabled: true })
+  })
+
+  it('selecting Feishu Bot shows its fields and saves webhook url and secret', async () => {
+    const put = mockSave(ROLE.USER, { notify_type: 'email' })
+    const onUpdate = renderNotificationTab(ROLE.USER, { notify_type: 'email' })
+    fireEvent.click(screen.getByRole('button', { name: 'Feishu Bot' }))
+    fireEvent.change(screen.getByLabelText('Feishu Webhook URL'), {
+      target: { value: 'https://open.feishu.cn/open-apis/bot/v2/hook/demo' },
+    })
+    fireEvent.change(screen.getByLabelText('Feishu Signing Secret'), {
+      target: { value: 'feishu-secret' },
+    })
+    await save(onUpdate)
+    expect(sentBody(put)).toMatchObject({
+      notify_type: 'feishu',
+      feishu_webhook_url: 'https://open.feishu.cn/open-apis/bot/v2/hook/demo',
+      feishu_webhook_secret: 'feishu-secret',
+    })
   })
 })

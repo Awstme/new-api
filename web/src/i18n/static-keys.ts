@@ -937,4 +937,8 @@ export const STATIC_I18N_KEYS = [
   'Channel priorities changed. Refresh and try again.',
   'Invalid channel priority move',
   'Channel priority is outside the sortable range',
+  // Feishu bot notification method and validation errors.
+  'Feishu Bot',
+  'Feishu webhook URL cannot be empty',
+  'Invalid Feishu webhook URL',
 ] as const
