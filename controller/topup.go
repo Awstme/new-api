@@ -136,6 +136,7 @@ func GetTopUpInfo(c *gin.Context) {
 		"discount":                operation_setting.GetPaymentSetting().AmountDiscount,
 		"topup_link":              common.TopUpLink,
 	}
+	appendAlipayTopUpInfo(&payMethods, data)
 	common.ApiSuccess(c, data)
 }
 

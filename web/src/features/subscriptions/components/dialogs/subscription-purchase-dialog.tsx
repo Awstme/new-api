@@ -21,12 +21,14 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { IconAlipay } from '@/assets/brand-icons'
 import { Dialog } from '@/components/dialog'
 import { GroupBadge } from '@/components/group-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Separator } from '@/components/ui/separator'
+import { isSafeAlipayRedirectUrl } from '@/features/wallet/hooks/use-alipay-payment'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -37,6 +39,7 @@ import {
   paySubscriptionCreem,
   paySubscriptionEpay,
   paySubscriptionWaffoPancake,
+  paySubscriptionAlipay,
   paySubscriptionBalance,
 } from '../../api'
 import { formatDuration, formatResetPeriod } from '../../lib'
@@ -54,6 +57,7 @@ interface Props {
   enableStripe?: boolean
   enableCreem?: boolean
   enableWaffoPancake?: boolean
+  enableAlipayOfficial?: boolean
   enableOnlineTopUp?: boolean
   epayMethods?: PaymentMethod[]
   purchaseLimit?: number
@@ -83,9 +87,11 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const hasCreem = props.enableCreem && !!plan.creem_product_id
   const hasWaffoPancake =
     props.enableWaffoPancake && !!plan.waffo_pancake_product_id
+  const hasAlipayOfficial = Boolean(props.enableAlipayOfficial)
   const hasEpay =
     props.enableOnlineTopUp && (props.epayMethods || []).length > 0
-  const hasAnyPayment = hasStripe || hasCreem || hasWaffoPancake || hasEpay
+  const hasAnyPayment =
+    hasStripe || hasCreem || hasWaffoPancake || hasAlipayOfficial || hasEpay
   const totalAmount = Number(plan.total_amount || 0)
   const price = Number(plan.price_amount || 0).toFixed(2)
   const quotaPerUnit =
@@ -148,6 +154,27 @@ export function SubscriptionPurchaseDialog(props: Props) {
       if (res.message === 'success' && res.data?.checkout_url) {
         toast.success(t('Redirecting to payment page...'))
         window.location.href = res.data.checkout_url
+      } else {
+        handleServerError(res, t('Payment request failed'))
+      }
+    } catch (error) {
+      handleServerError(error, t('Payment request failed'))
+    } finally {
+      setPaying(false)
+    }
+  }
+
+  const handlePayAlipayOfficial = async () => {
+    setPaying(true)
+    try {
+      const res = await paySubscriptionAlipay({ plan_id: plan.id })
+      if (res.message === 'success' && res.data?.pay_url) {
+        if (!isSafeAlipayRedirectUrl(res.data.pay_url)) {
+          toast.error(t('Invalid payment redirect URL'))
+          return
+        }
+        toast.success(t('Redirecting to payment page...'))
+        window.location.href = res.data.pay_url
       } else {
         handleServerError(res, t('Payment request failed'))
       }
@@ -337,8 +364,22 @@ export function SubscriptionPurchaseDialog(props: Props) {
             <p className='text-muted-foreground text-xs'>
               {t('Select payment method')}
             </p>
-            {(hasStripe || hasCreem || hasWaffoPancake) && (
+            {(hasStripe ||
+              hasCreem ||
+              hasWaffoPancake ||
+              hasAlipayOfficial) && (
               <div className='grid grid-cols-2 gap-2 sm:flex'>
+                {hasAlipayOfficial && (
+                  <Button
+                    variant='outline'
+                    className='flex-1 gap-1.5'
+                    onClick={handlePayAlipayOfficial}
+                    disabled={paying || limitReached}
+                  >
+                    <IconAlipay className='h-4 w-4 text-[#1677FF]' />
+                    {t('Alipay')}
+                  </Button>
+                )}
                 {hasStripe && (
                   <Button
                     variant='outline'

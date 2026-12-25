@@ -111,10 +111,18 @@ export function isWaffoPancakePayment(paymentType: string): boolean {
   return paymentType === PAYMENT_TYPES.WAFFO_PANCAKE
 }
 
+/**
+ * Check if payment method is Official Alipay
+ */
+export function isAlipayOfficialPayment(paymentType: string): boolean {
+  return paymentType === PAYMENT_TYPES.ALIPAY_OFFICIAL
+}
+
 export interface PaymentProcessors {
   regular: (topupAmount: number, paymentType: string) => Promise<boolean>
   waffo: (topupAmount: number, payMethodIndex: number) => Promise<boolean>
   waffoPancake: (topupAmount: number) => Promise<boolean>
+  alipayOfficial?: (topupAmount: number) => Promise<boolean>
 }
 
 export async function dispatchSelectedPayment(
@@ -134,6 +142,10 @@ export async function dispatchSelectedPayment(
     return processors.waffoPancake(topupAmount)
   }
 
+  if (isAlipayOfficialPayment(paymentMethod.type) && processors.alipayOfficial) {
+    return processors.alipayOfficial(topupAmount)
+  }
+
   return processors.regular(topupAmount, paymentMethod.type)
 }
 
@@ -149,6 +161,9 @@ export function getPaymentMinimum(
     minimum = info?.waffo_pancake_min_topup ?? DEFAULT_MIN_TOPUP
   } else if (isWaffoPayment(method.type)) {
     minimum = info?.waffo_min_topup ?? DEFAULT_MIN_TOPUP
+  } else if (isAlipayOfficialPayment(method.type)) {
+    minimum =
+      info?.alipay_official_min_topup ?? info?.min_topup ?? DEFAULT_MIN_TOPUP
   }
   return Math.max(minimum, method.min_topup ?? 0)
 }
@@ -166,6 +181,9 @@ function paymentMethods(
   if (info?.enable_waffo_topup) return [{ type: PAYMENT_TYPES.WAFFO }]
   if (info?.enable_waffo_pancake_topup) {
     return [{ type: PAYMENT_TYPES.WAFFO_PANCAKE }]
+  }
+  if (info?.enable_alipay_official_topup) {
+    return [{ type: PAYMENT_TYPES.ALIPAY_OFFICIAL }]
   }
   return [{ type: DEFAULT_PAYMENT_TYPE }]
 }

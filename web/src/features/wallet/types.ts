@@ -150,6 +150,10 @@ export interface TopupInfo {
   enable_waffo_pancake_topup?: boolean
   /** Minimum topup amount for Waffo Pancake (site currency) */
   waffo_pancake_min_topup?: number
+  /** Whether official Alipay topup is enabled */
+  enable_alipay_official_topup?: boolean
+  /** Minimum topup amount for official Alipay (site currency) */
+  alipay_official_min_topup?: number
   /** Whether redemption code usage is enabled */
   enable_redemption?: boolean
   /** Whether compliance confirmation has been completed */

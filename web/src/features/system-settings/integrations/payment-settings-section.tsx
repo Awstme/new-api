@@ -69,6 +69,12 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
+import {
+  ALIPAY_SETTINGS_DEFAULTS,
+  diffAlipaySettingsUpdates,
+  type AlipaySettingsValues,
+} from './alipay-settings'
+import { AlipaySettingsSection } from './alipay-settings-section'
 import { AmountDiscountVisualEditor } from './amount-discount-visual-editor'
 import { AmountOptionsVisualEditor } from './amount-options-visual-editor'
 import { CreemProductsVisualEditor } from './creem-products-visual-editor'
@@ -215,6 +221,7 @@ type PaymentSettingsSectionProps = {
   waffoPancakeDefaultValues: WaffoPancakeSettingsValues
   waffoPancakeProvisionedStoreID?: string
   waffoPancakeProvisionedProductID?: string
+  alipayDefaultValues?: AlipaySettingsValues
   complianceDefaults: PaymentComplianceDefaults
 }
 
@@ -233,6 +240,7 @@ export function PaymentSettingsSection({
   waffoPancakeDefaultValues,
   waffoPancakeProvisionedStoreID,
   waffoPancakeProvisionedProductID,
+  alipayDefaultValues = ALIPAY_SETTINGS_DEFAULTS,
   complianceDefaults,
 }: PaymentSettingsSectionProps) {
   const { t } = useTranslation()
@@ -273,6 +281,30 @@ export function PaymentSettingsSection({
       storeID: waffoPancakeProvisionedStoreID ?? '',
       productID: waffoPancakeProvisionedProductID ?? '',
     })
+  const [alipayValues, setAlipayValues] =
+    React.useState<AlipaySettingsValues>(alipayDefaultValues)
+  const alipayInitialRef =
+    React.useRef<AlipaySettingsValues>(alipayDefaultValues)
+  const alipayDefaultsSignature = React.useMemo(
+    () => JSON.stringify(alipayDefaultValues),
+    [alipayDefaultValues]
+  )
+
+  React.useEffect(() => {
+    const parsed = JSON.parse(alipayDefaultsSignature) as AlipaySettingsValues
+    alipayInitialRef.current = parsed
+    setAlipayValues(parsed)
+  }, [alipayDefaultsSignature])
+
+  const setAlipayValue = React.useCallback(
+    <K extends keyof AlipaySettingsValues>(
+      key: K,
+      value: AlipaySettingsValues[K]
+    ) => {
+      setAlipayValues((prev) => ({ ...prev, [key]: value }))
+    },
+    []
+  )
 
   React.useEffect(() => {
     setWaffoPayMethods(parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods))
@@ -746,6 +778,12 @@ export function PaymentSettingsSection({
       updates.push({ key: 'WaffoPayMethods', value: sanitized.WaffoPayMethods })
     }
 
+    const alipayUpdates = diffAlipaySettingsUpdates(
+      alipayValues,
+      alipayInitialRef.current
+    )
+    updates.push(...alipayUpdates)
+
     const hasWaffoPancakeChanges =
       sanitized.WaffoPancakeMerchantID !== initial.WaffoPancakeMerchantID ||
       sanitized.WaffoPancakePrivateKey.length > 0 ||
@@ -760,6 +798,15 @@ export function PaymentSettingsSection({
 
     for (const update of updates) {
       await updateOption.mutateAsync(update)
+    }
+
+    if (alipayUpdates.length > 0) {
+      const nextAlipayInitial: AlipaySettingsValues = {
+        ...alipayValues,
+        privateKey: '',
+      }
+      alipayInitialRef.current = nextAlipayInitial
+      setAlipayValues(nextAlipayInitial)
     }
 
     if (!hasWaffoPancakeChanges) {
@@ -925,9 +972,10 @@ export function PaymentSettingsSection({
           />
           <Tabs defaultValue='general' className='min-w-0'>
             <div className='overflow-x-auto pb-1'>
-              <TabsList className='grid min-w-[44rem] grid-cols-6'>
+              <TabsList className='grid min-w-[50rem] grid-cols-7'>
                 <TabsTrigger value='general'>{t('General')}</TabsTrigger>
                 <TabsTrigger value='epay'>Epay</TabsTrigger>
+                <TabsTrigger value='alipay'>{t('Alipay')}</TabsTrigger>
                 <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
                 <TabsTrigger value='creem'>Creem</TabsTrigger>
                 <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
@@ -1394,6 +1442,13 @@ export function PaymentSettingsSection({
                   </div>
                 )}
               </div>
+            </TabsContent>
+
+            <TabsContent value='alipay' className={paymentTabContentClassName}>
+              <AlipaySettingsSection
+                values={alipayValues}
+                onValueChange={setAlipayValue}
+              />
             </TabsContent>
 
             <TabsContent value='stripe' className={paymentTabContentClassName}>

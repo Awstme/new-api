@@ -100,6 +100,8 @@ export interface SubscriptionPayResponse {
   data?: {
     // Stripe-style hosted checkout link.
     pay_link?: string
+    // Alipay official hosted checkout URL.
+    pay_url?: string
     // Waffo Pancake / Creem hosted checkout URL.
     checkout_url?: string
     // Pancake-only: order metadata + self-service buyer session token,

@@ -21,6 +21,7 @@ import { parseCurrencyDisplayType } from '@/lib/currency'
 import { CheckinSettingsSection } from '../general/checkin-settings-section'
 import { PricingSection } from '../general/pricing-section'
 import { QuotaSettingsSection } from '../general/quota-settings-section'
+import { extractAlipaySettings } from '../integrations/alipay-settings'
 import { PaymentSettingsSection } from '../integrations/payment-settings-section'
 import { ModelDiscountSettingsCard } from '../models/model-discount-settings-card'
 import { RatioSettingsCard } from '../models/ratio-settings-card'
@@ -193,6 +194,7 @@ const BILLING_SECTIONS = [
         }}
         waffoPancakeProvisionedStoreID={settings.WaffoPancakeStoreID ?? ''}
         waffoPancakeProvisionedProductID={settings.WaffoPancakeProductID ?? ''}
+        alipayDefaultValues={extractAlipaySettings(settings)}
         complianceDefaults={{
           confirmed: settings['payment_setting.compliance_confirmed'] ?? false,
           termsVersion:

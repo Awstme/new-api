@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { AlipayBillingSettingsFields } from './integrations/alipay-settings'
+
 export type SystemOption = {
   key: string
   value: string
@@ -271,7 +273,7 @@ export type ModelSettings = {
   'model_deployment.ionet.enabled': boolean
 }
 
-export type BillingSettings = {
+export type BillingSettings = AlipayBillingSettingsFields & {
   QuotaForNewUser: number
   QuotaForInviter: number
   QuotaForInvitee: number

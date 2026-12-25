@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/pkg/alipay"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
@@ -245,6 +246,9 @@ func validateOptionValue(key string, value string) error {
 		return err
 	}
 	if err := operation_setting.ValidateEpaySignOption(key, value); err != nil {
+		return err
+	}
+	if err := alipay.ValidateOption(key, value); err != nil {
 		return err
 	}
 	if err := operation_setting.ValidateModelSquareOption(key, value); err != nil {

@@ -33,12 +33,14 @@ import {
   isApiSuccess,
 } from '../api'
 import {
+  isAlipayOfficialPayment,
   isStripePayment,
   isWaffoPayment,
   isWaffoPancakePayment,
   submitPaymentForm,
 } from '../lib'
 import type { AmountRequest, AmountResponse } from '../types'
+import { calculateAlipayAmount } from './use-alipay-payment'
 
 // ============================================================================
 // Payment Hook
@@ -51,6 +53,7 @@ export interface PaymentAmountCalculators {
   stripe: AmountCalculator
   waffo: AmountCalculator
   waffoPancake: AmountCalculator
+  alipayOfficial?: AmountCalculator
 }
 
 const defaultPaymentAmountCalculators: PaymentAmountCalculators = {
@@ -58,6 +61,7 @@ const defaultPaymentAmountCalculators: PaymentAmountCalculators = {
   stripe: calculateStripeAmount,
   waffo: calculateWaffoAmount,
   waffoPancake: calculateWaffoPancakeAmount,
+  alipayOfficial: calculateAlipayAmount,
 }
 
 export async function requestPaymentAmount(
@@ -72,6 +76,11 @@ export async function requestPaymentAmount(
     calculator = calculators.waffo
   } else if (isWaffoPancakePayment(paymentType)) {
     calculator = calculators.waffoPancake
+  } else if (
+    isAlipayOfficialPayment(paymentType) &&
+    calculators.alipayOfficial
+  ) {
+    calculator = calculators.alipayOfficial
   }
 
   const response = await calculator({ amount: topupAmount })

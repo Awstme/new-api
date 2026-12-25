@@ -452,5 +452,7 @@ func SetApiRouter(router *gin.Engine) {
 			deploymentsRoute.POST("/:id/extend", controller.ExtendDeployment)
 			deploymentsRoute.DELETE("/:id", controller.DeleteDeployment)
 		}
+
+		registerAlipayRoutes(apiRouter, anonymousRequestBodyLimit)
 	}
 }
